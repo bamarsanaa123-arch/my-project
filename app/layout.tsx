@@ -6,7 +6,7 @@ import { getTheme, onAccent } from '@/lib/theme';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], weight: ['500', '600'], variable: '--f-cormorant' });
-const playfair = Playfair_Display({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-playfair' });
+const playfair = Playfair_Display({ subsets: ['cyrillic', 'latin'], variable: '--f-playfair' });
 const montserrat = Montserrat({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-montserrat' });
 const manrope = Manrope({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-manrope' });
 
