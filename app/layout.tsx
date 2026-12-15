@@ -5,11 +5,10 @@ import { Cormorant_Garamond, Manrope, Montserrat, Playfair_Display } from 'next/
 import { getTheme, onAccent } from '@/lib/theme';
 import './globals.css';
 
-const s = ['cyrillic', 'cyrillic-ext', 'latin'] as const;
-const cormorant = Cormorant_Garamond({ subsets: [...s], weight: ['500', '600'], variable: '--f-cormorant' });
-const playfair = Playfair_Display({ subsets: [...s], variable: '--f-playfair' });
-const montserrat = Montserrat({ subsets: [...s], variable: '--f-montserrat' });
-const manrope = Manrope({ subsets: [...s], variable: '--f-manrope' });
+const cormorant = Cormorant_Garamond({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], weight: ['500', '600'], variable: '--f-cormorant' });
+const playfair = Playfair_Display({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-playfair' });
+const montserrat = Montserrat({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-montserrat' });
+const manrope = Manrope({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], variable: '--f-manrope' });
 
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
