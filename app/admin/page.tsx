@@ -6,11 +6,11 @@ import { photoUrl } from '@/lib/storage';
 import { createCouple, signOut } from './actions';
 
 async function Panel() {
-  const email = await requireAdmin();
+  const { email, role } = await requireAdmin();
   const couples = await listCouples(false);
   return (
     <section className="wrap">
-      <div className="row"><h1>Админ</h1><form action={signOut}><span className="muted">{email} </span><button className="link">Гарах</button></form></div>
+      <div className="row"><h1>Админ</h1>{role === 'owner' && <span className="row" style={{ justifyContent: 'flex-start' }}><Link href="/admin/theme" className="btn alt">Загвар</Link><Link href="/admin/users" className="btn alt">Хэрэглэгчид</Link></span>}<form action={signOut}><span className="muted">{email} </span><button className="link">Гарах</button></form></div>
       <form action={createCouple} className="card grid">
         <h2>Шинэ хос нэмэх</h2>
         <label>Гарчиг (жишээ: Сараа & Бат)<input name="title" required /></label>
