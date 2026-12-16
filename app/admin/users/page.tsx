@@ -5,26 +5,28 @@ import { sql } from '@/lib/db';
 import { createUser, removeUser } from './actions';
 
 async function Panel({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
-  await requireOwner();
   const { e, ok } = await searchParams;
-  const rows = (await sql`select email, role from admins order by role, created_at`) as { email: string; role: string }[];
+  const me = await requireOwner();
+  const rows = (await sql`select email, role, display_name from admins order by role, created_at`) as { email: string; role: string; display_name: string | null }[];
   return (
     <section className="wrap">
-      <Link href="/admin" className="quiet">← Админ</Link>
+      <Link href="/" className="quiet">← Нүүр</Link>
       <h1 className="title">Хэрэглэгчид</h1>
       <form action={createUser} className="card grid">
         <h2>Шинэ хэрэглэгч үүсгэх</h2>
+        <label>Харагдах нэр<input name="name" /></label>
         <label>Нэвтрэх нэр (латин үсэг, тоо)<input name="username" required autoCapitalize="none" /></label>
         <label>Нууц үг (8+ тэмдэгт)<input name="password" type="text" required minLength={8} /></label>
         {e && <p className="error" role="alert">{e}</p>}
         {ok && <p role="status" className="muted">Хэрэглэгч үүслээ. Нэр, нууц үгийг түүнд өгнө үү.</p>}
+        <label>Эрх<select name="role" defaultValue="staff"><option value="staff">Энгийн хэрэглэгч (зураг пост, чат)</option><option value="owner">Админ (бүрэн эрх)</option></select></label>
         <button className="btn">Үүсгэх</button>
       </form>
       <div className="list">
         {rows.map((u) => (
           <div key={u.email} className="item">
-            <div style={{ flex: 1 }}><strong>{u.email.replace('@hosiin-tsom.app', '')}</strong><div className="muted">{u.role === 'owner' ? 'Админ' : 'Ажилтан (хос, зураг удирдана)'}</div></div>
-            {u.role === 'staff' && <form action={removeUser.bind(null, u.email)}><button className="link danger-text">Эрхийг хасах</button></form>}
+            <div style={{ flex: 1 }}><strong>{u.display_name || u.email.replace('@hosiin-tsom.app', '')}</strong><div className="muted">{u.email.replace('@hosiin-tsom.app', '')} · {u.role === 'owner' ? 'Админ' : 'Энгийн хэрэглэгч'}</div></div>
+            {u.email.toLowerCase() !== me.email.toLowerCase() && <form action={removeUser.bind(null, u.email)}><button className="link danger-text">Хасах</button></form>}
           </div>
         ))}
       </div>

@@ -6,25 +6,28 @@ export const loginEmail = (name: string) => {
   const n = name.trim().toLowerCase();
   return n.includes('@') ? n : `${n}@hosiin-tsom.app`;
 };
-export async function roleOf(email?: string | null): Promise<'owner' | 'staff' | null> {
+export type Viewer = { email: string; role: 'owner' | 'staff'; name: string };
+
+export async function getViewer(): Promise<Viewer | null> {
+  const { data } = await auth.getSession();
+  const email = data?.user?.email;
   if (!email) return null;
-  const r = await sql`select role from admins where lower(email)=lower(${email})`;
-  return r[0] ? (r[0].role === 'staff' ? 'staff' : 'owner') : null;
+  const r = await sql`select role, display_name from admins where lower(email)=lower(${email})`;
+  if (!r[0]) return null;
+  return {
+    email,
+    role: r[0].role === 'staff' ? 'staff' : 'owner',
+    name: r[0].display_name || data?.user?.name || email.replace('@hosiin-tsom.app', ''),
+  };
 }
-export async function currentAdmin() {
-  const { data } = await auth.getSession();
-  const email = data?.user?.email;
-  return (await roleOf(email)) ? email! : null;
-}
+export async function currentAdmin() { return (await getViewer())?.email ?? null; }
 export async function requireAdmin() {
-  const { data } = await auth.getSession();
-  const email = data?.user?.email;
-  const role = await roleOf(email);
-  if (!role) redirect('/auth/sign-in');
-  return { email: email!, role };
+  const v = await getViewer();
+  if (!v) redirect('/auth/sign-in');
+  return v;
 }
 export async function requireOwner() {
-  const a = await requireAdmin();
-  if (a.role !== 'owner') redirect('/admin');
-  return a;
+  const v = await requireAdmin();
+  if (v.role !== 'owner') redirect('/');
+  return v;
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { connection } from 'next/server';
 import { Cormorant_Garamond, Manrope, Montserrat, Playfair_Display } from 'next/font/google';
 import { getTheme, onAccent } from '@/lib/theme';
+import Shell from '@/components/Shell';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({ subsets: ['cyrillic', 'cyrillic-ext', 'latin'], weight: ['500', '600'], variable: '--f-cormorant' });
@@ -26,11 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="mn" className={`${cormorant.variable} ${playfair.variable} ${montserrat.variable} ${manrope.variable}`} style={vars}>
       <body>
-        <header className="bar">
-          <Link href="/" className="mark">{t.title}</Link>
-          <Link href="/admin" className="quiet">Админ</Link>
-        </header>
-        <main>{children}</main>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

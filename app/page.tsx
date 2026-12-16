@@ -1,43 +1,38 @@
-import Link from 'next/link';
 import { connection } from 'next/server';
-import { listCouples, formatDate } from '@/lib/db';
+import { getViewer } from '@/lib/admin';
+import { listPosts } from '@/lib/db';
 import { photoUrl } from '@/lib/storage';
+import Composer from '@/components/Composer';
+import { deletePost } from './actions';
 
 export default async function Home() {
   await connection();
-  const couples = await listCouples(true);
-  const withCover = couples.filter((c) => c.cover_key);
-  const hero = withCover[0];
-  const rest = couples.filter((c) => c.id !== hero?.id);
-
-  if (!couples.length) return <p className="empty">Одоогоор нийтлэгдсэн хос алга. Админ хэсгээс эхний хосоо нэмнэ үү.</p>;
-
+  const [v, posts] = await Promise.all([getViewer(), listPosts()]);
   return (
-    <>
-      {hero && (
-        <section className="hero">
-          <Link href={`/couples/${hero.id}`} className="hero-img"><img src={photoUrl(hero.cover_key!)} alt={hero.title} /></Link>
-          <div className="hero-text">
-            <h1>{hero.title}</h1>
-            {hero.event_date && <p className="muted">{formatDate(hero.event_date)}</p>}
-            {hero.description && <p className="lead">{hero.description}</p>}
-            <Link href={`/couples/${hero.id}`} className="btn">Цомгийг үзэх ({hero.photo_count} зураг)</Link>
-          </div>
-        </section>
-      )}
-      {rest.length > 0 && (
-        <section className="wrap">
-          <h2>Бүх хос</h2>
-          <div className="masonry">
-            {rest.map((c) => (
-              <Link key={c.id} href={`/couples/${c.id}`} className="tile">
-                {c.cover_key ? <img src={photoUrl(c.cover_key)} alt={c.title} loading="lazy" /> : <div className="ph">Зураггүй</div>}
-                <span className="cap">{c.title}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+    <section className="feed">
+      <h1>Нүүр</h1>
+      {v ? <Composer /> : <p className="muted">Пост хийхийн тулд нэвтэрнэ үү.</p>}
+      {posts.length === 0 && <p className="empty">Одоогоор пост алга.</p>}
+      {posts.map((p) => {
+        const canDelete = v && (v.role === 'owner' || v.email.toLowerCase() === p.author_email.toLowerCase());
+        return (
+          <article key={p.id} className="card post">
+            <header><strong>{p.author_name}</strong><span className="muted">{p.created_at}</span></header>
+            {p.caption && <p className="cap-text">{p.caption}</p>}
+            {p.images.length > 0 && (
+              <div className={`pics n${Math.min(p.images.length, 4)}`}>
+                {p.images.map((i) => (
+                  <a key={i.id} href={photoUrl(i.storage_key)} target="_blank" rel="noreferrer"><img src={photoUrl(i.storage_key)} alt="" loading="lazy" /></a>
+                ))}
+              </div>
+            )}
+            <footer className="row">
+              <span>{p.images.map((i, n) => <a key={i.id} className="link" href={`/api/images/${i.id}/download`}>Татах{p.images.length > 1 ? ` ${n + 1}` : ''} </a>)}</span>
+              {canDelete && <form action={deletePost.bind(null, p.id)}><button className="link danger-text">Устгах</button></form>}
+            </footer>
+          </article>
+        );
+      })}
+    </section>
   );
 }
