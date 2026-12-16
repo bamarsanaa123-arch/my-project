@@ -10,7 +10,7 @@ export const PRESETS: Record<string, Omit<Theme, 'title'> & { label: string }> =
   colorful: { label: 'Өнгөлөг', bg: '#eef3ff', card: '#ffffff', ink: '#141a3a', muted: '#5b6490', line: '#d6defa', accent: '#5b4bff', display: 'montserrat', body: 'manrope' },
   classic: { label: 'Анхны', bg: '#edf1f2', card: '#ffffff', ink: '#17262b', muted: '#5e6e73', line: '#d5dde0', accent: '#b4506b', display: 'cormorant', body: 'manrope' },
 };
-export const DEFAULT_THEME: Theme = { title: 'Хосын цомог', ...PRESETS.rose };
+export const DEFAULT_THEME: Theme = { title: 'Between Us', ...PRESETS.rose };
 
 export async function getTheme(): Promise<Theme> {
   try {
