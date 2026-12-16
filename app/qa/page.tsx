@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 import { requireAdmin } from '@/lib/admin';
 import { sql } from '@/lib/db';
+import SeenMarker from '@/components/SeenMarker';
 import { createAnswer, createQuestion, editAnswer } from './actions';
 
 type Ans = { id: string; author_email: string; author_name: string; body: string; at: string; edited: boolean };
@@ -17,6 +18,7 @@ export default async function Page() {
     from questions q order by q.created_at desc limit 50`) as Q[];
   return (
     <section>
+      <SeenMarker what="qa" />
       <h1>Асуулт хариулт</h1>
       <p className="muted">Хариултаа өөрөө засаж болно. Хариултыг хэн ч устгаж болохгүй.</p>
       <form action={createQuestion} className="card grid">
