@@ -1,16 +1,17 @@
 import { connection } from 'next/server';
 import { getViewer } from '@/lib/admin';
 import { listPosts } from '@/lib/db';
+import { getTheme } from '@/lib/theme';
 import { photoUrl } from '@/lib/storage';
 import Composer from '@/components/Composer';
 import { deletePost } from './actions';
 
 export default async function Home() {
   await connection();
-  const [v, posts] = await Promise.all([getViewer(), listPosts()]);
+  const [v, posts, t] = await Promise.all([getViewer(), listPosts(), getTheme()]);
   return (
     <section className="feed">
-      <h1>Нүүр</h1>
+      <h1>{t.homeTitle}</h1>
       {v ? <Composer /> : <p className="muted">Пост хийхийн тулд нэвтэрнэ үү.</p>}
       {posts.length === 0 && <p className="empty">Одоогоор пост алга.</p>}
       {posts.map((p) => {

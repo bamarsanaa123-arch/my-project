@@ -15,7 +15,7 @@ export default async function Shell({ children }: { children: React.ReactNode })
     <div className="app">
       <Tracker />
       <aside className="side">
-        <Link href="/" className="mark"><img src="/logo.png" alt="" width={38} height={38} />{t.title}</Link>
+        <Link href="/" className="mark">{t.showLogo && <img src="/logo.png" alt="" width={38} height={38} />}<span>{t.title}{t.tagline && <small className="tag">{t.tagline}</small>}</span></Link>
         <Nav items={items} />
         <div className="who">
           {v ? (

@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireOwner } from '@/lib/admin';
 import { sql } from '@/lib/db';
-import { FONTS } from '@/lib/theme';
+import { FONTS, RADII, SIZES, SHADOWS } from '@/lib/theme';
 
 const hex = (v: FormDataEntryValue | null) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null);
 
@@ -15,7 +15,15 @@ export async function saveTheme(fd: FormData) {
   const d = String(fd.get('display')), b = String(fd.get('body'));
   if (!(d in FONTS) || !(b in FONTS)) return;
   v.display = d; v.body = b;
-  await sql`insert into site_settings (key, value) values ('theme', ${JSON.stringify(v)}::jsonb)
+  const opt = (k: string, allowed: object) => { const x = String(fd.get(k)); return x in allowed ? x : null; };
+  const radius = opt('radius', RADII), size = opt('size', SIZES), shadow = opt('shadow', SHADOWS);
+  const bgStyle = ['gradient', 'solid'].includes(String(fd.get('bgStyle'))) ? String(fd.get('bgStyle')) : null;
+  if (!radius || !size || !shadow || !bgStyle) return;
+  Object.assign(v, { radius, size, shadow, bgStyle });
+  v.tagline = String(fd.get('tagline') ?? '').trim().slice(0, 80);
+  v.homeTitle = String(fd.get('homeTitle') ?? '').trim().slice(0, 40) || 'Нүүр';
+  const value = { ...v, showLogo: fd.get('showLogo') === 'on' };
+  await sql`insert into site_settings (key, value) values ('theme', ${JSON.stringify(value)}::jsonb)
             on conflict (key) do update set value=excluded.value, updated_at=now()`;
   revalidatePath('/', 'layout');
   redirect('/admin/theme?saved=1');
