@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/admin';
 import { photoUrl } from '@/lib/storage';
 import Avatar from '@/components/Avatar';
 import ImageUploader from '@/components/ImageUploader';
+import SubmitButton from '@/components/SubmitButton';
 import { changePassword, setMode, updateName } from './actions';
 
 const MSG: Record<string, string> = {
@@ -17,13 +18,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   await connection();
   const v = await requireAdmin();
   const { e, ok } = await searchParams;
+  const pwError = e && ['pw', 'pwadmin', 'cur', 'fail'].includes(e) ? MSG[e] : null;
   const m = (await cookies()).get('bu_mode')?.value;
   const mode = m === 'dark' || m === 'auto' ? m : 'light';
   return (
     <section className="wrap">
       <h1>Профайл</h1>
-      {e && <p className="error" role="alert">{MSG[e] ?? 'Алдаа гарлаа.'}</p>}
-      {ok && <p role="status" className="muted">{OK[ok]}</p>}
+      {e && !pwError && <p className="error" role="alert">{MSG[e] ?? 'Алдаа гарлаа.'}</p>}
+      {ok && ok !== 'pw' && <p role="status" className="muted">{OK[ok]}</p>}
       <div className="card grid">
         <div className="row" style={{ justifyContent: 'flex-start', gap: '1rem' }}>
           <Avatar url={v.avatar ? photoUrl(v.avatar) : null} name={v.name} size={72} />
@@ -41,11 +43,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <label>Горим<select name="mode" defaultValue={mode}><option value="light">Цайвар</option><option value="dark">Бараан</option><option value="auto">Төхөөрөмжийн тохиргоогоор</option></select></label>
         <button className="btn">Хадгалах</button>
       </form>
-      <form action={changePassword} className="card grid">
+      <form id="pw" action={changePassword} className="card grid">
         <h2>Нууц үг солих</h2>
         <label>Одоогийн нууц үг<input name="current" type="password" required autoComplete="current-password" /></label>
         <label>Шинэ нууц үг{v.role === 'owner' ? ' (8+ тэмдэгт)' : ' / код (2+ тэмдэгт)'}<input name="next" type="password" required minLength={v.role === 'owner' ? 8 : 2} maxLength={64} autoComplete="new-password" /></label>
-        <button className="btn">Солих</button>
+        {pwError && <p className="error" role="alert">{pwError}</p>}
+        {ok === 'pw' && <p role="status"><strong>✓ {OK.pw}</strong></p>}
+        <SubmitButton label="Солих" busy="Сольж байна…" />
       </form>
     </section>
   );

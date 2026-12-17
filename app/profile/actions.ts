@@ -37,10 +37,10 @@ export async function changePassword(fd: FormData) {
   const row = await sql`select code_login, role from admins where lower(email)=lower(${v.email})`;
   const code = !!row[0]?.code_login;
   const isAdmin = row[0]?.role === 'owner';
-  if (!(isAdmin ? nw.length >= 8 && nw.length <= 64 : nw.length >= 2 && nw.length <= 64)) go(isAdmin ? 'e=pwadmin' : 'e=pw');
+  if (!(isAdmin ? nw.length >= 8 && nw.length <= 64 : nw.length >= 2 && nw.length <= 64)) go(isAdmin ? 'e=pwadmin#pw' : 'e=pw#pw');
   const realCur = code ? derivePassword(v.email, cur) : cur;
   const check = await auth.signIn.email({ email: v.email, password: realCur });
-  if (check.error) go('e=cur');
+  if (check.error) go('e=cur#pw');
   const origin = (await headers()).get('origin') ?? process.env.SITE_URL ?? 'https://my-project-sanaa23.vercel.app';
   // Энгийн хэрэглэгч үргэлж кодоор, админ үргэлж нууц үгээр нэвтэрнэ (resetPassword-тэй адил)
   const realNew = isAdmin ? nw : derivePassword(v.email, nw);
@@ -49,10 +49,10 @@ export async function changePassword(fd: FormData) {
   if (!r.ok) {
     await signUpUser(origin, v.email, realCur, v.name);
     await auth.signIn.email({ email: v.email, password: realCur });
-    go('e=fail');
+    go('e=fail#pw');
   }
   await sql`update admins set code_login=${!isAdmin} where lower(email)=lower(${v.email})`;
   await sql`delete from login_attempts where username=${v.email.toLowerCase()}`;
   await auth.signIn.email({ email: v.email, password: realNew });
-  go('ok=pw');
+  go('ok=pw#pw');
 }
