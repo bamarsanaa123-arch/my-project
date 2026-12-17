@@ -1,12 +1,25 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/server';
 import { loginEmail } from '@/lib/admin';
+import { derivePassword } from '@/lib/accounts';
+import { sql } from '@/lib/db';
 import AuthForm from '../form';
 
 async function signIn(_: { error: string } | null, fd: FormData) {
   'use server';
-  const { error } = await auth.signIn.email({ email: loginEmail(String(fd.get('username'))), password: String(fd.get('password')) });
-  if (error) return { error: 'Нэвтрэх нэр эсвэл нууц үг буруу байна.' };
+  const email = loginEmail(String(fd.get('username') ?? ''));
+  const password = String(fd.get('password') ?? '');
+  const w = await sql`select
+    (select count(*)::int from login_attempts where username=${email} and at > now() - interval '15 minutes') as recent,
+    (select count(*)::int from login_attempts where username=${email} and at > now() - interval '24 hours') as day`;
+  if (w[0].recent >= 5 || w[0].day >= 15) return { error: 'Хэт олон буруу оролдлого хийлээ. Хэсэг хугацааны дараа дахин оролдоно уу.' };
+  const u = await sql`select code_login from admins where lower(email)=${email}`;
+  const { error } = await auth.signIn.email({ email, password: u[0]?.code_login ? derivePassword(email, password) : password });
+  if (error) {
+    await sql`insert into login_attempts (username) values (${email})`;
+    return { error: 'Нэвтрэх нэр эсвэл нууц үг буруу байна.' };
+  }
+  await sql`delete from login_attempts where username=${email}`;
   redirect('/admin');
 }
 

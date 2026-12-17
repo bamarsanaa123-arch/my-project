@@ -1,9 +1,14 @@
 'use server';
-import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { loginEmail, requireOwner } from '@/lib/admin';
+import { derivePassword, signUpUser } from '@/lib/accounts';
 import { sql } from '@/lib/db';
+
+function go(q: string): never { redirect(`/admin/users?${q}`); }
+async function origin() { return (await headers()).get('origin') ?? process.env.SITE_URL ?? 'https://my-project-sanaa23.vercel.app'; }
+const pwOk = (pw: string, isAdmin: boolean) => (isAdmin ? pw.length >= 8 && pw.length <= 64 : pw.length >= 2 && pw.length <= 64);
 
 export async function createUser(fd: FormData) {
   await requireOwner();
@@ -11,27 +16,37 @@ export async function createUser(fd: FormData) {
   const password = String(fd.get('password') ?? '');
   const name = String(fd.get('name') ?? '').trim().slice(0, 60) || username;
   const role = fd.get('role') === 'owner' ? 'owner' : 'staff';
-  if (!/^[a-z0-9._-]{3,30}$/.test(username)) redirect('/admin/users?e=name');
-  if (password.length < 8) redirect('/admin/users?e=pw');
-  const h = await headers();
-  const origin = h.get('origin') ?? process.env.SITE_URL ?? 'https://my-project-sanaa23.vercel.app';
-  const r = await fetch(`${process.env.NEON_AUTH_BASE_URL}/sign-up/email`, {
-    method: 'POST', headers: { 'content-type': 'application/json', origin },
-    body: JSON.stringify({ email: loginEmail(username), password, name }),
-  });
-  if (!r.ok) {
-    let code = 'UNKNOWN';
-    try { const j = await r.json(); code = String(j?.code ?? j?.error?.code ?? j?.message ?? 'UNKNOWN').replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 50); } catch {}
-    console.error('sign-up failed', r.status, code, 'origin', origin);
-    redirect(`/admin/users?e=fail&s=${r.status}&c=${encodeURIComponent(code)}`);
-  }
-  await sql`insert into admins (email, role, display_name) values (${loginEmail(username)}, ${role}, ${name})
-            on conflict (email) do update set role=excluded.role, display_name=excluded.display_name`;
+  const isAdmin = role === 'owner';
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) go('e=name');
+  if (!pwOk(password, isAdmin)) go(isAdmin ? 'e=pwadmin' : 'e=pw');
+  const email = loginEmail(username);
+  const r = await signUpUser(await origin(), email, isAdmin ? password : derivePassword(email, password), name);
+  if (!r.ok) go(`e=fail&s=${r.status}&c=${encodeURIComponent(r.code)}`);
+  await sql`insert into admins (email, role, display_name, code_login) values (${email}, ${role}, ${name}, ${!isAdmin})
+            on conflict (email) do update set role=excluded.role, display_name=excluded.display_name, code_login=excluded.code_login`;
   revalidatePath('/admin/users');
-  redirect('/admin/users?ok=1');
+  go('ok=1');
 }
+
+export async function resetPassword(email: string, fd: FormData) {
+  const me = await requireOwner();
+  const pw = String(fd.get('password') ?? '');
+  const t = await sql`select role, display_name from admins where lower(email)=lower(${email})`;
+  if (!t[0] || email.toLowerCase() === me.email.toLowerCase()) go('e=fail');
+  const isAdmin = t[0].role === 'owner';
+  if (!pwOk(pw, isAdmin)) go(isAdmin ? 'e=pwadmin' : 'e=pw');
+  await sql`delete from neon_auth."user" where lower(email)=lower(${email})`;
+  const r = await signUpUser(await origin(), email, isAdmin ? pw : derivePassword(email, pw), t[0].display_name || email.split('@')[0]);
+  if (!r.ok) go(`e=fail&s=${r.status}&c=${encodeURIComponent(r.code)}`);
+  await sql`update admins set code_login=${!isAdmin} where lower(email)=lower(${email})`;
+  revalidatePath('/admin/users');
+  go('reset=1');
+}
+
 export async function removeUser(email: string) {
   const me = await requireOwner();
-  await sql`delete from admins where lower(email)=lower(${email}) and lower(email)<>lower(${me.email})`;
+  if (email.toLowerCase() === me.email.toLowerCase()) return;
+  await sql`delete from admins where lower(email)=lower(${email})`;
+  await sql`delete from neon_auth."user" where lower(email)=lower(${email})`;
   revalidatePath('/admin/users');
 }
