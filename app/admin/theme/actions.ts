@@ -3,7 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireOwner } from '@/lib/admin';
 import { sql } from '@/lib/db';
-import { FONTS, RADII, SIZES, SHADOWS } from '@/lib/theme';
+import { FONTS, RADII, SIZES, SHADOWS, getTheme } from '@/lib/theme';
+import { deletePhoto } from '@/lib/storage';
 
 const hex = (v: FormDataEntryValue | null) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : null);
 
@@ -27,9 +28,17 @@ export async function saveTheme(fd: FormData) {
   });
   v.tagline = String(fd.get('tagline') ?? '').trim().slice(0, 80);
   v.homeTitle = String(fd.get('homeTitle') ?? '').trim().slice(0, 40) || 'Нүүр';
-  const value = { ...v, showLogo: fd.get('showLogo') === 'on' };
+  const value = { ...v, showLogo: fd.get('showLogo') === 'on', logoKey: (await getTheme()).logoKey };
   await sql`insert into site_settings (key, value) values ('theme', ${JSON.stringify(value)}::jsonb)
             on conflict (key) do update set value=excluded.value, updated_at=now()`;
   revalidatePath('/', 'layout');
   redirect('/admin/theme?saved=1');
+}
+
+export async function resetLogo() {
+  await requireOwner();
+  const cur = (await getTheme()).logoKey;
+  await sql`update site_settings set value = value - 'logoKey', updated_at = now() where key = 'theme'`;
+  if (cur) await deletePhoto(cur).catch(() => {});
+  revalidatePath('/', 'layout');
 }

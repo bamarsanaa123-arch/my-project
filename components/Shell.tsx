@@ -3,6 +3,8 @@ import { getViewer } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import { getTheme } from '@/lib/theme';
 import { signOut } from '@/app/admin/actions';
+import { photoUrl } from '@/lib/storage';
+import Avatar from './Avatar';
 import Nav, { type NavItem } from './Nav';
 import Tracker from './Tracker';
 
@@ -27,13 +29,12 @@ export default async function Shell({ children }: { children: React.ReactNode })
     <div className="app">
       <Tracker />
       <aside className="side">
-        <Link href="/" className="mark">{t.showLogo && <img src="/logo.png" alt="" width={38} height={38} />}<span>{t.title}{t.tagline && <small className="tag">{t.tagline}</small>}</span></Link>
+        <Link href="/" className="mark">{t.showLogo && <img src={t.logoKey ? photoUrl(t.logoKey) : '/logo.png'} alt="" width={38} height={38} />}<span>{t.title}{t.tagline && <small className="tag">{t.tagline}</small>}</span></Link>
         <Nav items={items} />
         <div className="who">
           {v ? (
             <>
-              <strong>{v.name}</strong>
-              <span className="muted">{v.role === 'owner' ? 'Админ' : 'Хэрэглэгч'}</span>
+              <Link href="/profile" className="who-l"><Avatar url={v.avatar ? photoUrl(v.avatar) : null} name={v.name} size={34} /><span><strong>{v.name}</strong><span className="muted">{v.role === 'owner' ? 'Админ' : 'Хэрэглэгч'}</span></span></Link>
               <form action={signOut}><button className="link">Гарах</button></form>
             </>
           ) : (

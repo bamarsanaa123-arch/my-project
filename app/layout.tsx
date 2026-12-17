@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
+import { cookies } from 'next/headers';
 import { Cormorant_Garamond, Manrope, Montserrat, Playfair_Display } from 'next/font/google';
 import { getTheme, onAccent, RADII, SIZES, SHADOWS } from '@/lib/theme';
 import Shell from '@/components/Shell';
@@ -20,6 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection();
   const t = await getTheme();
+  const m = (await cookies()).get('bu_mode')?.value;
+  const mode = m === 'dark' || m === 'auto' ? m : 'light';
   const vars = {
     '--mist': t.bg, '--card': t.card, '--ink': t.ink, '--muted': t.muted, '--line': t.line,
     '--rose': t.accent, '--onacc': onAccent(t.accent),
@@ -28,7 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     '--fd': `var(--f-${t.display})`, '--fb': `var(--f-${t.body})`,
   } as React.CSSProperties;
   return (
-    <html lang="mn" className={`${cormorant.variable} ${playfair.variable} ${montserrat.variable} ${manrope.variable}`} style={vars}>
+    <html lang="mn" data-mode={mode} className={`${cormorant.variable} ${playfair.variable} ${montserrat.variable} ${manrope.variable}`} style={vars}>
       <body>
         <Shell>{children}</Shell>
       </body>

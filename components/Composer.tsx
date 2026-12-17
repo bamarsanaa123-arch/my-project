@@ -1,6 +1,7 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { deletePost } from '@/app/actions';
 
 async function shrink(file: File, max = 2000): Promise<Blob> {
   const bmp = await createImageBitmap(file);
@@ -14,47 +15,74 @@ async function shrink(file: File, max = 2000): Promise<Blob> {
 export default function Composer() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [caption, setCaption] = useState('');
-  const [count, setCount] = useState(0);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const urls = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+
+  const add = (list: FileList | File[] | null) => {
+    const imgs = Array.from(list ?? []).filter((f) => f.type.startsWith('image/'));
+    if (imgs.length) setFiles((p) => [...p, ...imgs].slice(0, 10));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const files = Array.from(input.current?.files ?? []);
     if (!files.length && !caption.trim()) return;
     setBusy(true); setStatus('Нийтэлж байна…');
     try {
       const r = await fetch('/api/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ caption }) });
-      if (!r.ok) throw new Error('post');
+      if (!r.ok) throw new Error(`post ${r.status}`);
       const { id } = await r.json();
-      let ok = 0;
+      let ok = 0; let lastStatus = 0;
       for (let i = 0; i < files.length; i++) {
         setStatus(`Зураг оруулж байна ${i + 1}/${files.length}…`);
         try {
           const fd = new FormData();
           fd.append('file', await shrink(files[i]), 'photo.jpg');
-          if ((await fetch(`/api/posts/${id}/images`, { method: 'POST', body: fd })).ok) ok++;
-        } catch {}
+          const up = await fetch(`/api/posts/${id}/images`, { method: 'POST', body: fd });
+          if (up.ok) ok++; else lastStatus = up.status;
+        } catch { lastStatus = -1; }
       }
-      setStatus(ok === files.length ? 'Нийтлэгдлээ.' : `${ok}/${files.length} зураг орлоо. Бусад нь амжилтгүй.`);
-      setCaption(''); setCount(0);
-      if (input.current) input.current.value = '';
-      router.refresh();
+      if (files.length && ok === 0) {
+        await deletePost(id).catch(() => {});
+        setStatus(`Зураг хадгалагдсангүй (код ${lastStatus}). Пост нийтлэгдээгүй.`);
+      } else {
+        setStatus(ok === files.length ? '' : `${ok}/${files.length} зураг орлоо (код ${lastStatus}).`);
+        setFiles([]); setCaption('');
+        router.refresh();
+      }
     } catch { setStatus('Нийтэлж чадсангүй. Дахин оролдоно уу.'); }
     setBusy(false);
   }
 
   return (
     <form onSubmit={submit} className="card composer">
-      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={2} placeholder="Юу хуваалцах вэ?" maxLength={2000} />
-      <div className="row">
-        <label className="btn alt" aria-disabled={busy}>
-          Зураг сонгох{count ? ` (${count})` : ''}
-          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={busy} onChange={(e) => setCount(e.target.files?.length ?? 0)} />
+      <strong>Шинэ пост</strong>
+      {files.length === 0 ? (
+        <label className={`drop${drag ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}>
+          <span className="drop-i">＋</span>
+          <span>Зураг сонгох эсвэл энд чирж оруулах</span>
+          <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); if (input.current) input.current.value = ''; }} />
         </label>
+      ) : (
+        <div className="thumbs">
+          {urls.map((u, i) => (
+            <div key={u} className="thumb"><img src={u} alt="" />
+              <button type="button" aria-label="Хасах" onClick={() => setFiles((p) => p.filter((_, k) => k !== i))} disabled={busy}>✕</button></div>
+          ))}
+          {files.length < 10 && (
+            <label className="thumb add">＋<input type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} /></label>
+          )}
+        </div>
+      )}
+      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={2} placeholder="Тайлбар бичих…" maxLength={2000} />
+      <div className="row">
         <span className="muted" role="status">{status}</span>
-        <button className="btn" disabled={busy}>Нийтлэх</button>
+        <button className="btn" disabled={busy || (!files.length && !caption.trim())}>Хуваалцах</button>
       </div>
     </form>
   );

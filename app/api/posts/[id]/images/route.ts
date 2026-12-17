@@ -18,7 +18,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(file instanceof File) || !EXT[file.type] || file.size > 4 * 1024 * 1024)
     return NextResponse.json({ error: 'bad file' }, { status: 400 });
   const key = `posts/${id}/${randomUUID()}.${EXT[file.type]}`;
-  await putPhoto(key, Buffer.from(await file.arrayBuffer()), file.type);
+  try { await putPhoto(key, Buffer.from(await file.arrayBuffer()), file.type); }
+  catch (e) { console.error('post image upload failed', e); return NextResponse.json({ error: 'storage' }, { status: 500 }); }
   await sql`insert into post_images (post_id, storage_key, sort_order)
             values (${id}, ${key}, coalesce((select max(sort_order)+1 from post_images where post_id=${id}), 0))`;
   return NextResponse.json({ ok: true });
