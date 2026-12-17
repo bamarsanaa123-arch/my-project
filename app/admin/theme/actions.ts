@@ -20,6 +20,11 @@ export async function saveTheme(fd: FormData) {
   const bgStyle = ['gradient', 'solid'].includes(String(fd.get('bgStyle'))) ? String(fd.get('bgStyle')) : null;
   if (!radius || !size || !shadow || !bgStyle) return;
   Object.assign(v, { radius, size, shadow, bgStyle });
+  const pickOf = (k: string, allowed: string[], def: string) => (allowed.includes(String(fd.get(k))) ? String(fd.get(k)) : def);
+  Object.assign(v, {
+    calStart: pickOf('calStart', ['mon', 'sun'], 'mon'), calRating: pickOf('calRating', ['fill', 'dot', 'number', 'emoji'], 'fill'),
+    calPalette: pickOf('calPalette', ['traffic', 'accent', 'cool'], 'traffic'), calSize: pickOf('calSize', ['compact', 'cozy'], 'cozy'),
+  });
   v.tagline = String(fd.get('tagline') ?? '').trim().slice(0, 80);
   v.homeTitle = String(fd.get('homeTitle') ?? '').trim().slice(0, 40) || 'Нүүр';
   const value = { ...v, showLogo: fd.get('showLogo') === 'on' };
