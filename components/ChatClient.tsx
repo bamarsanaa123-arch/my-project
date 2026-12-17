@@ -1,13 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { EMOJIS } from '@/lib/emojis';
 
-type Msg = { id: number; sender_email: string; sender_name: string; body: string; at: string };
+type Msg = { id: number; sender_email: string; sender_name: string; body: string; at: string; sticker_url: string | null };
 type U = { email: string; name: string };
+type Sticker = { id: string; url: string };
+const onlyEmoji = (s: string) => /^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|\s){1,6}$/u.test(s) && s.trim().length > 0;
 
-export default function ChatClient({ me, users }: { me: string; users: U[] }) {
-  const [peer, setPeer] = useState('all');
+export default function ChatClient({ me, users, stickers, initialPeer }: { me: string; users: U[]; stickers: Sticker[]; initialPeer: string }) {
+  const [peer, setPeer] = useState(initialPeer);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
+  const [picker, setPicker] = useState(false);
   const last = useRef(0);
   const box = useRef<HTMLDivElement>(null);
 
@@ -26,13 +30,16 @@ export default function ChatClient({ me, users }: { me: string; users: U[] }) {
   }, [peer]);
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs.length]);
 
+  async function post(payload: { body?: string; sticker?: string }) {
+    await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: peer, ...payload }) });
+    load(false);
+  }
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const body = text.trim();
     if (!body) return;
-    setText('');
-    await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: peer, body }) });
-    load(false);
+    setText(''); setPicker(false);
+    await post({ body });
   }
 
   return (
@@ -46,14 +53,27 @@ export default function ChatClient({ me, users }: { me: string; users: U[] }) {
       <div className="chat-main">
         <div className="chat-msgs" ref={box} aria-live="polite">
           {msgs.length === 0 && <p className="empty">Мессеж алга. Эхний мессежээ бичээрэй.</p>}
-          {msgs.map((m) => (
-            <div key={m.id} className={`bubble${m.sender_email.toLowerCase() === me.toLowerCase() ? ' mine' : ''}`}>
-              <small>{m.sender_name} · {m.at}</small>
-              <p>{m.body}</p>
-            </div>
-          ))}
+          {msgs.map((m) => {
+            const mine = m.sender_email.toLowerCase() === me.toLowerCase();
+            const bare = !!m.sticker_url || onlyEmoji(m.body);
+            return (
+              <div key={m.id} className={`bubble${mine ? ' mine' : ''}${bare ? ' bare' : ''}`}>
+                <small>{m.sender_name} · {m.at}</small>
+                {m.sticker_url ? <img className="sticker" src={m.sticker_url} alt="Стикер" /> : bare ? <p className="emoji-big">{m.body}</p> : <p>{m.body}</p>}
+              </div>
+            );
+          })}
         </div>
+        {picker && (
+          <div className="picker chat-picker">
+            {EMOJIS.map((e) => <button key={e} type="button" className="emo" onClick={() => { setPicker(false); post({ body: e }); }}>{e}</button>)}
+            {stickers.length > 0 && <div className="sticker-grid">{stickers.map((s) => (
+              <button key={s.id} type="button" onClick={() => { setPicker(false); post({ sticker: s.id }); }}><img src={s.url} alt="Стикер" /></button>
+            ))}</div>}
+          </div>
+        )}
         <form onSubmit={send} className="row chat-form">
+          <button type="button" className="fb-ic" aria-label="Стикер, эможи" onClick={() => setPicker((p) => !p)}>😊</button>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Мессеж бичих…" maxLength={2000} style={{ flex: 1 }} />
           <button className="btn">Илгээх</button>
         </form>

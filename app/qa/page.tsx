@@ -2,16 +2,16 @@ import { connection } from 'next/server';
 import { requireAdmin } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import SeenMarker from '@/components/SeenMarker';
-import { createAnswer, createQuestion, editAnswer } from './actions';
+import { createAnswer, createQuestion, editAnswer, updateQuestion } from './actions';
 
 type Ans = { id: string; author_email: string; author_name: string; body: string; at: string; edited: boolean };
-type Q = { id: string; title: string; body: string | null; author_name: string; at: string; answers: Ans[] };
+type Q = { id: string; title: string; body: string | null; author_name: string; author_email: string; at: string; answers: Ans[] };
 
 export default async function Page() {
   await connection();
   const v = await requireAdmin();
   const qs = (await sql`
-    select q.id, q.title, q.body, q.author_name, to_char(q.created_at at time zone 'Asia/Ulaanbaatar','YYYY-MM-DD HH24:MI') as at,
+    select q.id, q.title, q.body, q.author_name, q.author_email, to_char(q.created_at at time zone 'Asia/Ulaanbaatar','YYYY-MM-DD HH24:MI') as at,
       coalesce((select json_agg(json_build_object('id', a.id, 'author_email', a.author_email, 'author_name', a.author_name, 'body', a.body,
         'at', to_char(a.created_at at time zone 'Asia/Ulaanbaatar','YYYY-MM-DD HH24:MI'), 'edited', a.updated_at > a.created_at + interval '2 seconds') order by a.created_at)
         from answers a where a.question_id = q.id), '[]'::json) as answers
@@ -33,6 +33,14 @@ export default async function Page() {
           <h2>{q.title}</h2>
           <p className="muted">{q.author_name} · {q.at}</p>
           {q.body && <p className="cap-text">{q.body}</p>}
+          {q.author_email.toLowerCase() === v.email.toLowerCase() && (
+            <details><summary className="link">Асуултаа засах</summary>
+              <form action={updateQuestion.bind(null, q.id)} className="grid" style={{ marginTop: '.5rem' }}>
+                <input name="title" defaultValue={q.title} required maxLength={200} />
+                <textarea name="body" rows={3} defaultValue={q.body ?? ''} maxLength={4000} />
+                <button className="btn alt">Хадгалах</button>
+              </form></details>
+          )}
           <div className="answers">
             {q.answers.map((a) => (
               <div key={a.id} className="answer">

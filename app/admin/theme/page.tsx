@@ -5,11 +5,13 @@ import { getTheme } from '@/lib/theme';
 import ThemeForm from '@/components/ThemeForm';
 import ImageUploader from '@/components/ImageUploader';
 import { photoUrl } from '@/lib/storage';
-import { resetLogo, saveTheme } from './actions';
+import { sql } from '@/lib/db';
+import { deleteSticker, resetLogo, saveTheme } from './actions';
 
 async function Panel({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   await requireOwner();
   const theme = await getTheme();
+  const stickers = (await sql`select id, storage_key from stickers order by created_at desc`) as { id: string; storage_key: string }[];
   const { saved } = await searchParams;
   return (
     <section className="wrap">
@@ -21,6 +23,19 @@ async function Panel({ searchParams }: { searchParams: Promise<{ saved?: string 
         <img src={theme.logoKey ? photoUrl(theme.logoKey) : '/logo.png'} alt="Одоогийн лого" width={72} height={72} style={{ borderRadius: 14 }} />
         <ImageUploader endpoint="/api/logo" label="Лого солих" max={400} />
         {theme.logoKey && <form action={resetLogo}><button className="link">Анхны лого (муур) руу буцаах</button></form>}
+      </div>
+      <div className="card grid">
+        <h2>Стикер</h2>
+        <p className="muted" style={{ margin: 0 }}>Нэмсэн стикерийг хэрэглэгчид чатад бие бие рүүгээ илгээнэ. Жижиг (PNG/WebP, 1MB хүртэл), ил тод дэвсгэртэй зураг тохиромжтой.</p>
+        <ImageUploader endpoint="/api/stickers" label="Стикер нэмэх" max={320} />
+        {stickers.length > 0 && (
+          <div className="sticker-grid admin">
+            {stickers.map((s) => (
+              <div key={s.id} className="sticker-item"><img src={photoUrl(s.storage_key)} alt="Стикер" />
+                <form action={deleteSticker.bind(null, s.id)}><button className="link danger-text">Устгах</button></form></div>
+            ))}
+          </div>
+        )}
       </div>
       <ThemeForm initial={theme} action={saveTheme} />
     </section>

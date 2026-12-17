@@ -42,3 +42,11 @@ export async function resetLogo() {
   if (cur) await deletePhoto(cur).catch(() => {});
   revalidatePath('/', 'layout');
 }
+
+export async function deleteSticker(id: string) {
+  await requireOwner();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const r = await sql`delete from stickers where id=${id} returning storage_key`;
+  if (r[0]) await deletePhoto(r[0].storage_key).catch(() => {});
+  revalidatePath('/admin/theme');
+}
