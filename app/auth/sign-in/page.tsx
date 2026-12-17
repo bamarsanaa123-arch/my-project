@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/server';
 import { loginEmail } from '@/lib/admin';
@@ -17,6 +18,8 @@ async function signIn(_: { error: string; username: string } | null, fd: FormDat
   const u = await sql`select code_login from admins where lower(email)=${email}`;
   const { error } = await auth.signIn.email({ email, password: u[0]?.code_login ? derivePassword(email, password) : password });
   if (error) {
+    // Нууц үгийг логт бичихгүй: зөвхөн алдааны төрөл, нэр, хаяг
+    console.error('sign-in failed', { status: error.status, code: error.code, message: error.message, email, host: (await headers()).get('host'), length: password.length });
     await sql`insert into login_attempts (username) values (${email})`;
     return { username, error: 'Нэвтрэх нэр эсвэл нууц үг буруу байна.' };
   }
