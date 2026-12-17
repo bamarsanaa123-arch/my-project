@@ -44,6 +44,12 @@ export async function resetPassword(email: string, fd: FormData) {
   go(`reset=${encodeURIComponent(email)}`);
 }
 
+export async function unlockUser(email: string) {
+  await requireOwner();
+  await sql`delete from login_attempts where username=${email.toLowerCase()}`;
+  revalidatePath('/admin/users');
+}
+
 export async function removeUser(email: string) {
   const me = await requireOwner();
   if (email.toLowerCase() === me.email.toLowerCase()) return;

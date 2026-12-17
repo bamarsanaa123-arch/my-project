@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { requireOwner } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import SubmitButton from '@/components/SubmitButton';
-import { createUser, removeUser, resetPassword } from './actions';
+import { createUser, removeUser, resetPassword, unlockUser } from './actions';
 
 type SP = { e?: string; ok?: string; reset?: string; s?: string; c?: string };
 const ERR: Record<string, string> = {
@@ -20,6 +20,9 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
   const { e, ok, reset, s: st, c } = await searchParams;
   const hint = c?.toUpperCase().includes('EXIST') ? 'Энэ нэр аль хэдийн бүртгэлтэй байна.' : c?.toUpperCase().includes('ORIGIN') ? 'Сайтын домэйн Neon Auth-д итгэмжлэгдээгүй байна.' : '';
   const rows = (await sql`select email, role, display_name from admins order by role, created_at`) as { email: string; role: string; display_name: string | null }[];
+  // Нэвтрэх хуудасны хязгаартай ижил: 15 минутад 5, 24 цагт 15
+  const locked = new Set(((await sql`select username from login_attempts where at > now() - interval '24 hours'
+    group by username having count(*) >= 15 or count(*) filter (where at > now() - interval '15 minutes') >= 5`) as { username: string }[]).map((r) => r.username));
   return (
     <section className="wrap">
       <Link href="/" className="quiet">← Нүүр</Link>
@@ -43,6 +46,12 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
                 <div><strong>{u.display_name || u.email.replace('@hosiin-tsom.app', '')}</strong><div className="muted">{u.email.replace('@hosiin-tsom.app', '')} · {u.role === 'owner' ? 'Админ' : 'Энгийн хэрэглэгч'}</div></div>
                 {!isMe && <form action={removeUser.bind(null, u.email)}><button className="link danger-text">Хасах</button></form>}
               </div>
+              {locked.has(u.email.toLowerCase()) && (
+                <form action={unlockUser.bind(null, u.email)} className="row" style={{ justifyContent: 'flex-start' }}>
+                  <span className="error">🔒 Түгжигдсэн</span>
+                  <SubmitButton label="Түгжээ гаргах" busy="Гаргаж байна…" className="btn alt" />
+                </form>
+              )}
               {!isMe && (
                 <details open={isFor(reset, u.email)}>
                   <summary className="link">Нууц үг солих</summary>
