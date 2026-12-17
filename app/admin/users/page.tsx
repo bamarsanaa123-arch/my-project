@@ -3,9 +3,9 @@ import { Suspense } from 'react';
 import { requireOwner } from '@/lib/admin';
 import { sql } from '@/lib/db';
 import SubmitButton from '@/components/SubmitButton';
-import { createUser, removeUser, resetPassword, unlockUser } from './actions';
+import { createUser, removeUser, renameUser, resetPassword, unlockUser } from './actions';
 
-type SP = { e?: string; ok?: string; reset?: string; s?: string; c?: string };
+type SP = { e?: string; ok?: string; reset?: string; s?: string; c?: string; rn?: string; rm?: string };
 const ERR: Record<string, string> = {
   name: 'Нэр 3-30 тэмдэгт, зөвхөн латин үсэг, тоо байна.',
   pw: 'Нууц үг (код) 2-64 тэмдэгттэй байна.',
@@ -15,9 +15,14 @@ const ERR: Record<string, string> = {
 
 const isFor = (v: string | undefined, email: string) => v?.toLowerCase() === email.toLowerCase();
 
+const RENAME: Record<string, string> = {
+  ok: '✓ Нэвтрэх нэр амжилттай солигдлоо.', name: 'Нэр 3-30 латин үсэг, тоо байна.', taken: 'Энэ нэр бүртгэлтэй байна.',
+  code: 'Энгийн хэрэглэгчийн кодыг (2+ тэмдэгт) хамт оруулна уу.', reset: 'Нэр солигдсон ч код хадгалагдсангүй. Нууц үгийг нь шинэчилнэ үү.', fail: 'Нэр солиж чадсангүй.',
+};
+
 async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireOwner();
-  const { e, ok, reset, s: st, c } = await searchParams;
+  const { e, ok, reset, s: st, c, rn, rm } = await searchParams;
   const hint = c?.toUpperCase().includes('EXIST') ? 'Энэ нэр аль хэдийн бүртгэлтэй байна.' : c?.toUpperCase().includes('ORIGIN') ? 'Сайтын домэйн Neon Auth-д итгэмжлэгдээгүй байна.' : '';
   const rows = (await sql`select email, role, display_name from admins order by role, created_at`) as { email: string; role: string; display_name: string | null }[];
   // Нэвтрэх хуудасны хязгаартай ижил: 15 минутад 5, 24 цагт 15
@@ -51,6 +56,17 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
                   <span className="error">🔒 Түгжигдсэн</span>
                   <SubmitButton label="Түгжээ гаргах" busy="Гаргаж байна…" className="btn alt" />
                 </form>
+              )}
+              {!isMe && (
+                <details open={isFor(rn, u.email)}>
+                  <summary className="link">Нэвтрэх нэр солих</summary>
+                  <form action={renameUser.bind(null, u.email)} className="row" style={{ marginTop: '.5rem', justifyContent: 'flex-start' }}>
+                    <input name="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" required minLength={3} maxLength={30} placeholder="Шинэ нэвтрэх нэр" />
+                    {u.role !== 'owner' && <input name="code" autoCapitalize="none" autoCorrect="off" autoComplete="off" maxLength={64} placeholder="Код" />}
+                    <SubmitButton label="Нэр солих" busy="Сольж байна…" className="btn alt" />
+                  </form>
+                  {isFor(rn, u.email) && rm && <p role="status"><strong>{RENAME[rm]}</strong></p>}
+                </details>
               )}
               {!isMe && (
                 <details open={isFor(reset, u.email)}>

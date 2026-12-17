@@ -50,6 +50,47 @@ export async function unlockUser(email: string) {
   revalidatePath('/admin/users');
 }
 
+export async function renameUser(email: string, fd: FormData) {
+  const me = await requireOwner();
+  const old = email.toLowerCase();
+  const username = String(fd.get('username') ?? '').trim().toLowerCase();
+  const code = String(fd.get('code') ?? '');
+  const back = (rm: string, who = email): never => go(`rn=${encodeURIComponent(who)}&rm=${rm}`);
+  if (old === me.email.toLowerCase()) back('fail');
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) back('name');
+  const next = loginEmail(username);
+  const t = await sql`select display_name, code_login from admins where lower(email)=${old}`;
+  if (!t[0]) back('fail');
+  const taken = await sql`select 1 from admins where lower(email)=${next}
+    union all select 1 from neon_auth."user" where lower(email)=${next}`;
+  if (taken[0]) back('taken');
+  // Энгийн хэрэглэгчийн код нэвтрэх нэрээс хамаарч хувирдаг тул кодыг дахин оруулах шаардлагатай
+  if (t[0].code_login && !pwOk(code, false)) back('code');
+  await sql.transaction([
+    sql`update admins set email=${next} where lower(email)=${old}`,
+    sql`update neon_auth."user" set email=${next} where lower(email)=${old}`,
+    sql`update posts set author_email=${next} where lower(author_email)=${old}`,
+    sql`update post_comments set author_email=${next} where lower(author_email)=${old}`,
+    sql`update post_likes set user_email=${next} where lower(user_email)=${old}`,
+    sql`update questions set author_email=${next} where lower(author_email)=${old}`,
+    sql`update answers set author_email=${next} where lower(author_email)=${old}`,
+    sql`update chat_messages set sender_email=${next} where lower(sender_email)=${old}`,
+    sql`update chat_messages set recipient_email=${next} where lower(recipient_email)=${old}`,
+    sql`update page_views set user_email=${next} where lower(user_email)=${old}`,
+    sql`update calendar_items set created_by=${next} where lower(created_by)=${old}`,
+    sql`delete from user_state where lower(email)=${next}`,
+    sql`update user_state set email=${next} where lower(email)=${old}`,
+    sql`delete from login_attempts where username in (${old}, ${next})`,
+  ]);
+  if (t[0].code_login) {
+    await sql`delete from neon_auth."user" where lower(email)=${next}`;
+    const r = await signUpUser(await origin(), next, derivePassword(next, code), t[0].display_name || username);
+    if (!r.ok) back('reset', next);
+  }
+  revalidatePath('/', 'layout');
+  back('ok', next);
+}
+
 export async function removeUser(email: string) {
   const me = await requireOwner();
   if (email.toLowerCase() === me.email.toLowerCase()) return;
