@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin';
 import { photoUrl } from '@/lib/storage';
 import Avatar from '@/components/Avatar';
 import ImageUploader from '@/components/ImageUploader';
-import { changePassword, setMode, updateName } from './actions';
+import { setMode, updateName } from './actions';
 
 const MSG: Record<string, string> = {
   name: 'Нэр хоосон байж болохгүй.', pw: 'Шинэ нууц үг (код) 2-64 тэмдэгттэй байна.', pwadmin: 'Админы нууц үг 8-аас дээш тэмдэгттэй байна.',
@@ -39,12 +39,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <h2>Гадаад төрх</h2>
         <label>Горим<select name="mode" defaultValue={mode}><option value="light">Цайвар</option><option value="dark">Бараан</option><option value="auto">Төхөөрөмжийн тохиргоогоор</option></select></label>
         <button className="btn">Хадгалах</button>
-      </form>
-      <form action={changePassword} className="card grid">
-        <h2>Нууц үг солих</h2>
-        <label>Одоогийн нууц үг<input name="current" type="password" required autoComplete="current-password" /></label>
-        <label>Шинэ нууц үг{v.role === 'owner' ? ' (8+ тэмдэгт)' : ' / код (2+ тэмдэгт)'}<input name="next" type="password" required minLength={v.role === 'owner' ? 8 : 2} maxLength={64} autoComplete="new-password" /></label>
-        <button className="btn">Солих</button>
       </form>
     </section>
   );

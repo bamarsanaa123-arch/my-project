@@ -1,10 +1,8 @@
 'use server';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { auth } from '@/lib/auth/server';
 import { requireAdmin } from '@/lib/admin';
-import { derivePassword, signUpUser } from '@/lib/accounts';
 import { sql } from '@/lib/db';
 
 function go(q: string): never { redirect(`/profile?${q}`); }
@@ -28,28 +26,4 @@ export async function setMode(fd: FormData) {
   (await cookies()).set('bu_mode', m === 'dark' || m === 'auto' ? m : 'light', { path: '/', maxAge: 31536000, sameSite: 'lax' });
   revalidatePath('/', 'layout');
   go('ok=mode');
-}
-
-export async function changePassword(fd: FormData) {
-  const v = await requireAdmin();
-  const cur = String(fd.get('current') ?? '');
-  const nw = String(fd.get('next') ?? '');
-  const row = await sql`select code_login, role from admins where lower(email)=lower(${v.email})`;
-  const code = !!row[0]?.code_login;
-  const isAdmin = row[0]?.role === 'owner';
-  if (!(isAdmin ? nw.length >= 8 && nw.length <= 64 : nw.length >= 2 && nw.length <= 64)) go(isAdmin ? 'e=pwadmin' : 'e=pw');
-  const realCur = code ? derivePassword(v.email, cur) : cur;
-  const check = await auth.signIn.email({ email: v.email, password: realCur });
-  if (check.error) go('e=cur');
-  const origin = (await headers()).get('origin') ?? process.env.SITE_URL ?? 'https://my-project-sanaa23.vercel.app';
-  const realNew = code ? derivePassword(v.email, nw) : nw;
-  await sql`delete from neon_auth."user" where lower(email)=lower(${v.email})`;
-  const r = await signUpUser(origin, v.email, realNew, v.name);
-  if (!r.ok) {
-    await signUpUser(origin, v.email, realCur, v.name);
-    await auth.signIn.email({ email: v.email, password: realCur });
-    go('e=fail');
-  }
-  await auth.signIn.email({ email: v.email, password: realNew });
-  go('ok=pw');
 }
