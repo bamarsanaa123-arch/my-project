@@ -41,7 +41,7 @@ export async function resetPassword(email: string, fd: FormData) {
   await sql`update admins set code_login=${!isAdmin} where lower(email)=lower(${email})`;
   await sql`delete from login_attempts where username=${email.toLowerCase()}`;
   revalidatePath('/admin/users');
-  go('reset=1');
+  go(`reset=${encodeURIComponent(email)}`);
 }
 
 export async function removeUser(email: string) {

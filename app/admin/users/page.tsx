@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { requireOwner } from '@/lib/admin';
 import { sql } from '@/lib/db';
+import SubmitButton from '@/components/SubmitButton';
 import { createUser, removeUser, resetPassword } from './actions';
 
 type SP = { e?: string; ok?: string; reset?: string; s?: string; c?: string };
@@ -11,6 +12,8 @@ const ERR: Record<string, string> = {
   pwadmin: 'Админ эрхтэй хэрэглэгчийн нууц үг 8-аас дээш тэмдэгттэй байна.',
   fail: 'Үйлдэл амжилтгүй боллоо.',
 };
+
+const isFor = (v: string | undefined, email: string) => v?.toLowerCase() === email.toLowerCase();
 
 async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireOwner();
@@ -29,7 +32,6 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
         <label>Эрх<select name="role" defaultValue="staff"><option value="staff">Энгийн хэрэглэгч (зураг пост, чат)</option><option value="owner">Админ (бүрэн эрх)</option></select></label>
         {e && <p className="error" role="alert">{ERR[e] ?? 'Алдаа гарлаа.'} {hint}{st ? ` (код: ${st} ${c ?? ''})` : ''}</p>}
         {ok && <p role="status" className="muted">Хэрэглэгч үүслээ. Нэр, нууц үгийг түүнд өгнө үү.</p>}
-        {reset && <p role="status" className="muted">Нууц үг солигдлоо.</p>}
         <button className="btn">Үүсгэх</button>
       </form>
       <div className="list">
@@ -42,12 +44,13 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
                 {!isMe && <form action={removeUser.bind(null, u.email)}><button className="link danger-text">Хасах</button></form>}
               </div>
               {!isMe && (
-                <details>
+                <details open={isFor(reset, u.email)}>
                   <summary className="link">Нууц үг солих</summary>
                   <form action={resetPassword.bind(null, u.email)} className="row" style={{ marginTop: '.5rem', justifyContent: 'flex-start' }}>
                     <input name="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" required minLength={u.role === 'owner' ? 8 : 2} maxLength={64} placeholder={u.role === 'owner' ? '8+ тэмдэгт' : 'Шинэ код (жишээ: 42)'} />
-                    <button className="btn alt">Солих</button>
+                    <SubmitButton label="Солих" busy="Сольж байна…" className="btn alt" />
                   </form>
+                  {isFor(reset, u.email) && <p role="status"><strong>✓ Нууц үг амжилттай солигдлоо.</strong></p>}
                 </details>
               )}
             </div>
