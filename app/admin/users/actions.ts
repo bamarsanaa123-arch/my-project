@@ -39,6 +39,7 @@ export async function resetPassword(email: string, fd: FormData) {
   const r = await signUpUser(await origin(), email, isAdmin ? pw : derivePassword(email, pw), t[0].display_name || email.split('@')[0]);
   if (!r.ok) go(`e=fail&s=${r.status}&c=${encodeURIComponent(r.code)}`);
   await sql`update admins set code_login=${!isAdmin} where lower(email)=lower(${email})`;
+  await sql`delete from login_attempts where username=${email.toLowerCase()}`;
   revalidatePath('/admin/users');
   go('reset=1');
 }

@@ -42,7 +42,8 @@ export async function changePassword(fd: FormData) {
   const check = await auth.signIn.email({ email: v.email, password: realCur });
   if (check.error) go('e=cur');
   const origin = (await headers()).get('origin') ?? process.env.SITE_URL ?? 'https://my-project-sanaa23.vercel.app';
-  const realNew = code ? derivePassword(v.email, nw) : nw;
+  // Энгийн хэрэглэгч үргэлж кодоор, админ үргэлж нууц үгээр нэвтэрнэ (resetPassword-тэй адил)
+  const realNew = isAdmin ? nw : derivePassword(v.email, nw);
   await sql`delete from neon_auth."user" where lower(email)=lower(${v.email})`;
   const r = await signUpUser(origin, v.email, realNew, v.name);
   if (!r.ok) {
@@ -50,6 +51,8 @@ export async function changePassword(fd: FormData) {
     await auth.signIn.email({ email: v.email, password: realCur });
     go('e=fail');
   }
+  await sql`update admins set code_login=${!isAdmin} where lower(email)=lower(${v.email})`;
+  await sql`delete from login_attempts where username=${v.email.toLowerCase()}`;
   await auth.signIn.email({ email: v.email, password: realNew });
   go('ok=pw');
 }
