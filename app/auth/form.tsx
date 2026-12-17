@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useActionState } from 'react';
 
 type State = { error: string; username: string } | null;
@@ -13,6 +14,7 @@ export default function AuthForm({ action }: { action: Action }) {
       <label>Нууц үг<input name="password" type="password" required autoComplete="current-password" /></label>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
       <button className="btn" disabled={pending}>{pending ? 'Түр хүлээнэ үү…' : 'Нэвтрэх'}</button>
+      <Link href="/auth/forgot" className="link">Нууц үгээ сэргээх</Link>
     </form>
   );
 }

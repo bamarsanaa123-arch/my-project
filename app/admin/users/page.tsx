@@ -28,6 +28,8 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
   // Нэвтрэх хуудасны хязгаартай ижил: 15 минутад 5, 24 цагт 15
   const locked = new Set(((await sql`select username from login_attempts where at > now() - interval '24 hours'
     group by username having count(*) >= 15 or count(*) filter (where at > now() - interval '15 minutes') >= 5`) as { username: string }[]).map((r) => r.username));
+  const resets = new Map(((await sql`select username, code, to_char(expires_at at time zone 'Asia/Ulaanbaatar', 'HH24:MI') as until
+    from password_resets where expires_at > now() and tries < 5`) as { username: string; code: string; until: string }[]).map((r) => [r.username, r]));
   return (
     <section className="wrap">
       <Link href="/" className="quiet">← Нүүр</Link>
@@ -51,6 +53,9 @@ async function Panel({ searchParams }: { searchParams: Promise<SP> }) {
                 <div><strong>{u.display_name || u.email.replace('@hosiin-tsom.app', '')}</strong><div className="muted">{u.email.replace('@hosiin-tsom.app', '')} · {u.role === 'owner' ? 'Админ' : 'Энгийн хэрэглэгч'}</div></div>
                 {!isMe && <form action={removeUser.bind(null, u.email)}><button className="link danger-text">Хасах</button></form>}
               </div>
+              {resets.has(u.email.toLowerCase()) && (
+                <p role="status">🔑 Сэргээх код: <strong style={{ fontSize: '1.25rem', letterSpacing: '.15em' }}>{resets.get(u.email.toLowerCase())!.code}</strong> <span className="muted">({resets.get(u.email.toLowerCase())!.until} хүртэл)</span></p>
+              )}
               {locked.has(u.email.toLowerCase()) && (
                 <form action={unlockUser.bind(null, u.email)} className="row" style={{ justifyContent: 'flex-start' }}>
                   <span className="error">🔒 Түгжигдсэн</span>
