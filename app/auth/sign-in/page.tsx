@@ -5,6 +5,7 @@ import { loginEmail } from '@/lib/admin';
 import { derivePassword } from '@/lib/accounts';
 import { sql } from '@/lib/db';
 import AuthForm from '../form';
+import InAppNotice from '@/components/InAppNotice';
 
 async function signIn(_: { error: string; username: string } | null, fd: FormData) {
   'use server';
@@ -22,7 +23,8 @@ async function signIn(_: { error: string; username: string } | null, fd: FormDat
   if (error && password !== password.trim()) ({ error } = await attempt(password.trim()));
   if (error) {
     // Нууц үгийг логт бичихгүй: зөвхөн алдааны төрөл, нэр, хаяг
-    console.error('sign-in failed', { status: error.status, code: error.code, message: error.message, email, host: (await headers()).get('host'), length: password.length });
+    console.error('sign-in failed', { status: error.status, code: error.code, message: error.message, email, host: (await headers()).get('host'), ua: ((await headers()).get('user-agent') ?? '').slice(0, 90), length: password.length });
+    if (/Invalid origin/i.test(error.message ?? '')) return { username, error: 'Энэ вэб хаяг нэвтрэлтэд зөвшөөрөгдөөгүй байна. Админд хэлнэ үү.' };
     await sql`insert into login_attempts (username) values (${email})`;
     return { username, error: 'Нэвтрэх нэр эсвэл нууц үг буруу байна.' };
   }
@@ -30,4 +32,4 @@ async function signIn(_: { error: string; username: string } | null, fd: FormDat
   redirect('/admin');
 }
 
-export default function Page() { return <AuthForm action={signIn} />; }
+export default function Page() { return <><InAppNotice /><AuthForm action={signIn} /></>; }

@@ -34,3 +34,13 @@ export function monthCells(ym: string, start: 'mon' | 'sun') {
 }
 export const nextMonthStart = (ym: string) => `${shiftMonth(ym, 1)}-01`;
 export const fmtDay = (day: string) => { const [y, m, d] = day.split('-').map(Number); return `${y} оны ${m}-р сарын ${d}`; };
+
+export const DEFAULT_CAL_COLORS = ['#e5736f', '#eea46b', '#f1d36a', '#a5d16a', '#5fbf7d'];
+export const textOn = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? '#111111' : '#ffffff';
+};
+export function paletteFor(name: string, custom: string[]) {
+  if (name === 'custom') { const c = custom.length === 5 ? custom : DEFAULT_CAL_COLORS; return { label: 'Өөрийн өнгө', colors: c, text: c.map(textOn) }; }
+  return PALETTES[name] ?? PALETTES.traffic;
+}

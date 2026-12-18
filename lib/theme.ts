@@ -1,7 +1,8 @@
 import { sql } from '@/lib/db';
+import { DEFAULT_CAL_COLORS } from '@/lib/calendar';
 
 export type Look = { bg: string; card: string; ink: string; muted: string; line: string; accent: string; display: string; body: string };
-export type Theme = Look & { title: string; tagline: string; homeTitle: string; radius: 'sharp' | 'soft' | 'round'; bgStyle: 'gradient' | 'solid'; size: 'sm' | 'md' | 'lg'; shadow: 'none' | 'soft'; showLogo: boolean; calStart: 'mon' | 'sun'; calRating: 'fill' | 'dot' | 'number' | 'emoji'; calPalette: 'traffic' | 'accent' | 'cool'; calSize: 'compact' | 'cozy'; logoKey: string };
+export type Theme = Look & { title: string; tagline: string; homeTitle: string; radius: 'sharp' | 'soft' | 'round'; bgStyle: 'gradient' | 'solid'; size: 'sm' | 'md' | 'lg'; shadow: 'none' | 'soft'; showLogo: boolean; calStart: 'mon' | 'sun'; calRating: 'fill' | 'dot' | 'number' | 'emoji'; calPalette: 'traffic' | 'accent' | 'cool' | 'custom'; calColors: string[]; calSize: 'compact' | 'cozy'; logoKey: string };
 export const RADII = { sharp: '4px', soft: '16px', round: '26px' } as const;
 export const SIZES = { sm: '14.5px', md: '16px', lg: '17.5px' } as const;
 export const SHADOWS = { none: 'none', soft: '0 2px 10px rgb(0 0 0 / .07)' } as const;
@@ -14,7 +15,7 @@ export const PRESETS: Record<string, Look & { label: string }> = {
   colorful: { label: 'Өнгөлөг', bg: '#eef3ff', card: '#ffffff', ink: '#141a3a', muted: '#5b6490', line: '#d6defa', accent: '#5b4bff', display: 'montserrat', body: 'manrope' },
   classic: { label: 'Анхны', bg: '#edf1f2', card: '#ffffff', ink: '#17262b', muted: '#5e6e73', line: '#d5dde0', accent: '#b4506b', display: 'cormorant', body: 'manrope' },
 };
-export const DEFAULT_THEME: Theme = { title: 'Between Us', tagline: '', homeTitle: 'Нүүр', radius: 'soft', bgStyle: 'gradient', size: 'md', shadow: 'soft', showLogo: true, calStart: 'mon', calRating: 'fill', calPalette: 'traffic', calSize: 'cozy', logoKey: '', ...PRESETS.rose };
+export const DEFAULT_THEME: Theme = { title: 'Between Us', tagline: '', homeTitle: 'Нүүр', radius: 'soft', bgStyle: 'gradient', size: 'md', shadow: 'soft', showLogo: true, calStart: 'mon', calRating: 'fill', calPalette: 'traffic', calColors: DEFAULT_CAL_COLORS, calSize: 'cozy', logoKey: '', ...PRESETS.rose };
 
 export async function getTheme(): Promise<Theme> {
   try {

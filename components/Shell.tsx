@@ -24,7 +24,7 @@ export default async function Shell({ children }: { children: React.ReactNode })
   const items: NavItem[] = [{ href: '/', label: 'Нүүр' }];
   if (v) items.push({ href: '/chat', label: 'Чат', badge: chat }, { href: '/qa', label: 'Асуулт хариулт', badge: qa });
   if (v?.role === 'owner')
-    items.push({ href: '/dashboard', label: 'Хяналтын самбар' }, { href: '/admin/users', label: 'Хэрэглэгчид' }, { href: '/admin/theme', label: 'Загвар' });
+    items.push({ href: '/dashboard', label: 'Календарь' }, { href: '/admin/users', label: 'Хэрэглэгчид' }, { href: '/admin/theme', label: 'Загвар' });
   return (
     <div className="app">
       <Tracker />
